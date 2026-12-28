@@ -158,6 +158,7 @@ Administrators should review their site's privacy policy and disclose their use 
 
 * Supports PHP 8.5 and 8.6, and is tested up to WordPress 7.1.
 * The minimum WordPress version check now matches the declared requirement (5.3).
+* Traces of AJAX, cron, WP-CLI and page requests now say which version of the plugin recorded them.
 * Settings: removed feature flags that never had any effect (wall time, arguments, file definitions, sessions, serialization, regex) and added stream error tracking (PHP 8.6+).
 * Outbound HTTP request metadata is now recorded when the extension's default feature set is selected.
 * Request URLs now keep their query string, with credential-looking parameters (tokens, passwords, API keys, signatures, nonces, session IDs, email addresses, password-reset keys and logins) redacted.

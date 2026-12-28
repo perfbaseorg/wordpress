@@ -38,7 +38,7 @@ class HttpRequestLifecycle extends AbstractWordPressProfiler
 
         // RequestContext provides all HTTP-specific attributes:
         // action, user_ip, user_agent, hostname, environment, http_method, http_url,
-        // app_version, php_version, wordpress.version, perfbase.version, user_id
+        // app_version, php_version, wordpress.version, user_id
         $this->setAttributes($this->requestContext->getRequestAttributes());
 
         $this->setAttribute('source', 'http');
