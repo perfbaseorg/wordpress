@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "perfbase/php-sdk",
-            "version": "v1.9.1",
+            "version": "v1.9.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/perfbaseorg/php-sdk.git",
-                "reference": "ab53a05dfe705a6033f656a2e734a4f513f3a12e"
+                "reference": "7c5b20e7139694015e587e0a66810f870842e5b9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/perfbaseorg/php-sdk/zipball/ab53a05dfe705a6033f656a2e734a4f513f3a12e",
-                "reference": "ab53a05dfe705a6033f656a2e734a4f513f3a12e",
+                "url": "https://api.github.com/repos/perfbaseorg/php-sdk/zipball/7c5b20e7139694015e587e0a66810f870842e5b9",
+                "reference": "7c5b20e7139694015e587e0a66810f870842e5b9",
                 "shasum": ""
             },
             "require": {
@@ -56,8 +56,7 @@
                 "issues": "https://github.com/perfbaseorg/php-sdk/issues",
                 "source": "https://github.com/perfbaseorg/php-sdk"
             },
-            "time": "2026-11-24T08:48:04+00:00",
-            "published-time": "2026-11-24T08:49:35+00:00"
+            "time": "2026-12-28T09:50:14+00:00"
         }
     ],
     "packages-dev": [
