@@ -173,6 +173,8 @@ abstract class AbstractWordPressProfiler
         $this->setAttributes([
             'hostname' => is_string($hostname) ? $hostname : '',
             'php_version' => phpversion() ?: '',
+            'perfbase.package' => 'wordpress',
+            'perfbase.version' => PERFBASE_PLUGIN_VERSION,
         ]);
     }
 
