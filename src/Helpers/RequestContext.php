@@ -139,7 +139,6 @@ class RequestContext
 
             // Additional WordPress info (with dots for namespacing)
             'wordpress.version' => get_bloginfo('version'),
-            'perfbase.version' => PERFBASE_PLUGIN_VERSION,
         ];
 
         // Add user_id if logged in

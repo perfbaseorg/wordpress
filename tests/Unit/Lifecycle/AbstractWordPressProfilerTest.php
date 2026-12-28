@@ -305,5 +305,7 @@ class AbstractWordPressProfilerTest extends BaseWordPressTest
         $this->assertArrayHasKey('hostname', $attrs);
         $this->assertArrayHasKey('php_version', $attrs);
         $this->assertSame(phpversion() ?: '', $attrs['php_version']);
+        $this->assertSame('wordpress', $attrs['perfbase.package']);
+        $this->assertSame(PERFBASE_PLUGIN_VERSION, $attrs['perfbase.version']);
     }
 }
