@@ -260,6 +260,8 @@ class PerfbasePlugin {
 
             $this->active_lifecycle->stopProfiling();
         } catch (\Throwable $e) {
+            // stopProfiling() may not have been reached.
+            $this->active_lifecycle->discard();
             $this->handleProfilingError($e, $this->config, 'shutdown');
         }
 
