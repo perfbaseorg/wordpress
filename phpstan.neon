@@ -11,6 +11,10 @@ parameters:
         # in PHPStan 1.x. Those config keys were removed in 2.x.
         - identifier: missingType.iterableValue
         - identifier: missingType.generics
+        # A file of WordPress itself, which is not installed here (dbDelta).
+        -
+            identifier: requireOnce.fileNotFound
+            path: src/Buffer/DatabaseBuffer.php
         # Pre-existing: nullable Perfbase calls and $_SERVER array|string casts
         - identifier: method.nonObject
         - identifier: cast.string

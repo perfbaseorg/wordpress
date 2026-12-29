@@ -129,6 +129,26 @@ function perfbase_activate() {
 }
 register_activation_hook(__FILE__, 'perfbase_activate');
 
+/**
+ * Plugin deactivation hook: stop the sending event on every site it may be on.
+ *
+ * @param bool $network_wide
+ * @return void
+ */
+function perfbase_deactivate($network_wide = false) {
+    if ($network_wide && is_multisite()) {
+        foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $site_id) {
+            switch_to_blog((int) $site_id);
+            wp_clear_scheduled_hook('perfbase_send_traces');
+            restore_current_blog();
+        }
+        return;
+    }
+
+    wp_clear_scheduled_hook('perfbase_send_traces');
+}
+register_deactivation_hook(__FILE__, 'perfbase_deactivate');
+
 // Uninstall handling lives in uninstall.php (loaded by WordPress when the
 // plugin is deleted). Using uninstall.php instead of register_uninstall_hook
 // keeps the callback discoverable and lets us be multisite-aware.

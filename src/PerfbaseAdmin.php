@@ -12,6 +12,8 @@ if (!defined('ABSPATH')) {
 }
 
 use Perfbase\SDK\FeatureFlags;
+use Perfbase\WordPress\Buffer\FileBuffer;
+use Perfbase\WordPress\Buffer\TraceBuffer;
 use Perfbase\WordPress\Helpers\ConfigManager;
 
 /**
@@ -70,6 +72,14 @@ class PerfbaseAdmin {
             ),
             '<code>' . esc_url($api_url) . '</code>'
         );
+
+        if (TraceBuffer::mode($config) !== 'sync') {
+            $content .= "\n\n" . sprintf(
+                /* translators: %d: number of hours. */
+                __('Traces are first kept on this server, in its database or in a folder outside the web folder, and are deleted once sent. Traces older than %d hours are deleted without being sent.', 'perfbase'),
+                (int) ($config['buffer_max_age_hours'] ?? 24)
+            );
+        }
 
         wp_add_privacy_policy_content(
             __('Perfbase', 'perfbase'),
@@ -166,6 +176,16 @@ class PerfbaseAdmin {
             'perfbase-settings',
             'perfbase_advanced'
         );
+
+        add_settings_section(
+            'perfbase_sending',
+            __('Sending', 'perfbase'),
+            '__return_false',
+            'perfbase-settings'
+        );
+        foreach ($this->sendingFields() as $key => $field) {
+            add_settings_field($key, $field['label'], $field['render'], 'perfbase-settings', 'perfbase_sending');
+        }
 
         // Profiling options section
         add_settings_section(
@@ -403,6 +423,16 @@ class PerfbaseAdmin {
                         </div>
                     </section>
 
+                    <section class="perfbase-card perfbase-card-full perfbase-card-sending">
+                        <?php $this->render_card_header(__('Sending', 'perfbase'), __('Choose when traces leave this server.', 'perfbase')); ?>
+                        <div class="perfbase-field-grid">
+                            <?php foreach ($this->sendingFields() as $key => $field) : ?>
+                                <?php $this->render_setting_field('perfbase-' . str_replace('_', '-', $key), $field['label'], $field['render'], $field['class']); ?>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php $this->render_sending_status($config); ?>
+                    </section>
+
                 </div>
 
                 <div id="perfbase-advanced-options" class="perfbase-advanced-options">
@@ -474,6 +504,126 @@ class PerfbaseAdmin {
             </form>
         </div>
         <?php
+    }
+
+    /**
+     * The fields of the Sending card.
+     *
+     * @return array<string, array{label: string, render: callable, class: string}>
+     */
+    private function sendingFields(): array
+    {
+        return [
+            'sending_mode' => [
+                'label' => __('Sending mode', 'perfbase'),
+                'render' => [$this, 'render_sending_mode_field'],
+                'class' => 'perfbase-field-wide',
+            ],
+            'buffer_path' => [
+                'label' => __('Trace folder (files only)', 'perfbase'),
+                'render' => [$this, 'render_buffer_path_field'],
+                'class' => 'perfbase-field-wide',
+            ],
+            'sending_every_minutes' => [
+                'label' => __('Send every (minutes)', 'perfbase'),
+                'render' => function () {
+                    $this->render_number_field('sending_every_minutes', 'perfbase-sending-every-minutes', 0, __('0 turns the WP-Cron event off; then run "wp perfbase sync" yourself.', 'perfbase'));
+                },
+                'class' => '',
+            ],
+            'buffer_max_megabytes' => [
+                'label' => __('Largest buffer (MB)', 'perfbase'),
+                'render' => function () {
+                    $this->render_number_field('buffer_max_megabytes', 'perfbase-buffer-max-megabytes', 1, __('When it is full, new traces are dropped.', 'perfbase'));
+                },
+                'class' => '',
+            ],
+            'buffer_max_age_hours' => [
+                'label' => __('Keep unsent traces (hours)', 'perfbase'),
+                'render' => function () {
+                    $this->render_number_field('buffer_max_age_hours', 'perfbase-buffer-max-age-hours', 1, __('Older traces are deleted without being sent.', 'perfbase'));
+                },
+                'class' => '',
+            ],
+        ];
+    }
+
+    /**
+     * @return void
+     */
+    public function render_sending_mode_field() {
+        $current = TraceBuffer::mode($this->plugin->get_config());
+        $modes = [
+            'sync' => __('Send each trace at once', 'perfbase'),
+            'database' => __('Save in the database, send in bulk', 'perfbase'),
+            'file' => __('Save in files, send in bulk', 'perfbase'),
+        ];
+
+        echo '<select id="perfbase-sending-mode" name="perfbase_settings[sending_mode]" class="perfbase-input">';
+        foreach ($modes as $mode => $label) {
+            echo '<option value="' . esc_attr($mode) . '"' . ($mode === $current ? ' selected="selected"' : '') . '>' . esc_html($label) . '</option>';
+        }
+        echo '</select>';
+        echo '<p class="description">';
+        esc_html_e('At once: each page load or job waits while its trace is uploaded. Nothing to set up. Database or files: the trace is saved on this server, which is quicker, and WP-Cron sends the saved traces together.', 'perfbase');
+        echo '</p>';
+    }
+
+    /**
+     * @return void
+     */
+    public function render_buffer_path_field() {
+        $config = $this->plugin->get_config();
+        echo '<input id="perfbase-buffer-path" type="text" name="perfbase_settings[buffer_path]" value="' . esc_attr((string) ($config['buffer_path'] ?? '')) . '" class="regular-text perfbase-input" />';
+        echo '<p class="description">';
+        esc_html_e('A full path outside the web folder, so that nobody can download the traces. Example: /var/lib/my-site/perfbase', 'perfbase');
+        echo '</p>';
+    }
+
+    /**
+     * @return void
+     */
+    private function render_number_field(string $key, string $id, int $minimum, string $description) {
+        $config = $this->plugin->get_config();
+        echo '<input id="' . esc_attr($id) . '" type="number" name="perfbase_settings[' . esc_attr($key) . ']" value="' . esc_attr((string) ($config[$key] ?? '')) . '" min="' . esc_attr((string) $minimum) . '" step="1" class="small-text perfbase-input" />';
+        echo '<p class="description">' . esc_html($description) . '</p>';
+    }
+
+    /**
+     * What is wrong with the chosen mode, or what is waiting to be sent.
+     *
+     * @param array<string, mixed> $config
+     * @return void
+     */
+    private function render_sending_status(array $config): void
+    {
+        $problem = TraceBuffer::problem($config);
+
+        if ($problem !== null) {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html(ucfirst($problem)) . '</p></div>';
+            return;
+        }
+
+        $buffer = TraceBuffer::make($config);
+        if ($buffer === null) {
+            return;
+        }
+
+        try {
+            $waiting = $buffer->count();
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        echo '<p class="description">';
+        echo esc_html(sprintf(
+            /* translators: %d: number of traces. */
+            __('Traces waiting to be sent: %d.', 'perfbase'),
+            $waiting
+        ));
+        echo ' ';
+        esc_html_e('WP-Cron runs only when somebody visits the site. A real cron job sends on time: see the plugin readme.', 'perfbase');
+        echo '</p>';
     }
 
     /**
@@ -1033,6 +1183,8 @@ class PerfbaseAdmin {
         }
         $sanitized['flags'] = $flags & FeatureFlags::ValidFlagsMask;
 
+        $sanitized += $this->sanitizeSendingSettings((array) $input, $existing);
+
         $sanitized['include'] = $this->sanitizeContextFilters(
             is_array($existing['include'] ?? null) ? $existing['include'] : [],
             'http',
@@ -1051,6 +1203,40 @@ class PerfbaseAdmin {
         );
 
         return $sanitized;
+    }
+
+    /**
+     * The settings of buffered sending. A field that was not submitted keeps its value.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $existing
+     * @return array<string, mixed>
+     */
+    private function sanitizeSendingSettings(array $input, array $existing): array
+    {
+        $value = static function (string $key, $default) use ($input, $existing) {
+            return array_key_exists($key, $input) ? $input[$key] : ($existing[$key] ?? $default);
+        };
+
+        $mode = (string) $value('sending_mode', 'sync');
+        $mode = in_array($mode, ['database', 'file'], true) ? $mode : 'sync';
+        $path = trim(sanitize_text_field((string) $value('buffer_path', '')));
+
+        if ($mode === 'file') {
+            $problem = FileBuffer::pathProblem($path);
+            if ($problem !== null) {
+                add_settings_error('perfbase_settings', 'perfbase_buffer_path', 'Perfbase: ' . ucfirst($problem) . ' ' . __('Traces are sent at once until then.', 'perfbase'));
+                $mode = 'sync';
+            }
+        }
+
+        return [
+            'sending_mode' => $mode,
+            'buffer_path' => $path,
+            'sending_every_minutes' => max(0, (int) $value('sending_every_minutes', 1)),
+            'buffer_max_megabytes' => max(1, (int) $value('buffer_max_megabytes', 100)),
+            'buffer_max_age_hours' => max(1, (int) $value('buffer_max_age_hours', 24)),
+        ];
     }
 
     /**

@@ -103,6 +103,33 @@ class ConfigManager
             ? sanitize_text_field((string) $config['proxy'])
             : '';
 
+        return self::normalizeSendingValues($config);
+    }
+
+    /**
+     * The settings of buffered sending.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, mixed>
+     */
+    private static function normalizeSendingValues(array $config): array
+    {
+        $mode = $config['sending_mode'] ?? '';
+        $mode = is_string($mode) ? strtolower(trim($mode)) : 'unknown';
+        $config['sending_mode'] = $mode === '' ? 'sync' : $mode;
+
+        // null or 0: the developer runs the sending.
+        $minutes = array_key_exists('sending_every_minutes', $config) ? $config['sending_every_minutes'] : 1;
+        $config['sending_every_minutes'] = is_numeric($minutes) ? max(0, (int) $minutes) : 0;
+
+        foreach (['buffer_max_megabytes' => 100, 'buffer_max_age_hours' => 24] as $key => $default) {
+            $value = $config[$key] ?? $default;
+            $config[$key] = is_numeric($value) && $value > 0 ? (int) ceil((float) $value) : $default;
+        }
+
+        $path = $config['buffer_path'] ?? '';
+        $config['buffer_path'] = is_string($path) ? trim(str_replace("\0", '', $path)) : '';
+
         return $config;
     }
 
@@ -206,6 +233,11 @@ class ConfigManager
             'PERFBASE_FLAGS'       => 'flags',
             'PERFBASE_TIMEOUT'     => 'timeout',
             'PERFBASE_PROXY'       => 'proxy',
+            'PERFBASE_SENDING'     => 'sending_mode',
+            'PERFBASE_SENDING_EVERY' => 'sending_every_minutes',
+            'PERFBASE_BUFFER_MAX_MB' => 'buffer_max_megabytes',
+            'PERFBASE_BUFFER_MAX_HOURS' => 'buffer_max_age_hours',
+            'PERFBASE_BUFFER_PATH' => 'buffer_path',
             'PERFBASE_PROFILE_HTTP_STATUS_CODES' => 'profile_http_status_codes',
         ];
 
@@ -286,6 +318,11 @@ class ConfigManager
             'flags' => FeatureFlags::DefaultFlags,
             'timeout' => 10,
             'proxy' => '',
+            'sending_mode' => 'sync',
+            'sending_every_minutes' => 1,
+            'buffer_max_megabytes' => 100,
+            'buffer_max_age_hours' => 24,
+            'buffer_path' => '',
             'profile_http_status_codes' => self::getDefaultHttpStatusCodes(),
             'profile_admin' => false,
             'profile_ajax' => true,

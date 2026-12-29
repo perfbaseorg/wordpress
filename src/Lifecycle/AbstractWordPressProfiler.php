@@ -7,7 +7,10 @@ if (!defined('ABSPATH')) {
 }
 
 use Perfbase\SDK\Exception\PerfbaseException;
+use Perfbase\SDK\Extension\ExtensionInterface;
+use Perfbase\SDK\Extension\PerfbaseExtension;
 use Perfbase\SDK\Perfbase;
+use Perfbase\WordPress\Buffer\TraceBuffer;
 use Perfbase\WordPress\Helpers\ConfigManager;
 use Perfbase\WordPress\PerfbasePlugin;
 use Perfbase\WordPress\Support\ErrorHandler;
@@ -42,6 +45,8 @@ abstract class AbstractWordPressProfiler
      * never started must not reset the extension, which other code may use.
      */
     private bool $ownsTrace = false;
+
+    private ?ExtensionInterface $extension = null;
 
     /**
      * @param string $spanName
@@ -109,6 +114,12 @@ abstract class AbstractWordPressProfiler
                 return;
             }
 
+            $buffer = TraceBuffer::make($this->config);
+            if ($buffer !== null) {
+                $this->bufferTrace($buffer);
+                return;
+            }
+
             $result = $this->perfbase->submitTrace();
 
             if (!$result->isSuccess()) {
@@ -128,6 +139,40 @@ abstract class AbstractWordPressProfiler
             // The SDK keeps the trace after a failed upload.
             $this->discard();
         }
+    }
+
+    /**
+     * The extension the trace is read from when it is buffered.
+     */
+    public function setExtension(ExtensionInterface $extension): void
+    {
+        $this->extension = $extension;
+    }
+
+    /**
+     * Take the finished trace from the extension and keep it for later sending.
+     */
+    private function bufferTrace(TraceBuffer $buffer): void
+    {
+        if (!$this->perfbase) {
+            return;
+        }
+
+        $extension = $this->extension ?? new PerfbaseExtension();
+
+        // As submitTrace() does, so that both ways record the same.
+        $this->perfbase->setAttribute('feature_flags', (string) $extension->getFlags());
+        $payload = $this->perfbase->getTraceData();
+        $version = $extension->getVersion();
+        $wireVersion = $extension->getWireVersion();
+        // Cleared before it is stored, and again by discard() if reading failed.
+        $this->discard();
+
+        if ($payload === '' || $version === '' || $wireVersion <= 0) {
+            throw new PerfbaseException('Extension returned no usable trace');
+        }
+
+        $buffer->store($payload, $version, $wireVersion);
     }
 
     /**

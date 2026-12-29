@@ -12,8 +12,12 @@ if (!defined('ABSPATH')) {
 }
 
 use Perfbase\SDK\Config;
+use Perfbase\SDK\Extension\ExtensionInterface;
+use Perfbase\SDK\Extension\PerfbaseExtension;
 use Perfbase\SDK\FeatureFlags;
 use Perfbase\SDK\Perfbase;
+use Perfbase\WordPress\Buffer\Sending;
+use Perfbase\WordPress\Cli\PerfbaseCommand;
 use Perfbase\WordPress\Helpers\ConfigManager;
 use Perfbase\WordPress\Helpers\RequestContext;
 use Perfbase\WordPress\Lifecycle\AbstractWordPressProfiler;
@@ -86,18 +90,23 @@ class PerfbasePlugin {
      */
     private $request_context;
 
+    private ExtensionInterface $extension;
+
     /**
      * Constructor with dependency injection
      *
      * @param ConfigManager|null $config_manager
      * @param RequestContext|null $request_context
+     * @param ExtensionInterface|null $extension
      */
     public function __construct(
         ?ConfigManager $config_manager = null,
-        ?RequestContext $request_context = null
+        ?RequestContext $request_context = null,
+        ?ExtensionInterface $extension = null
     ) {
         $this->config_manager = $config_manager ?? new ConfigManager();
         $this->request_context = $request_context ?? new RequestContext();
+        $this->extension = $extension ?? new PerfbaseExtension();
     }
 
     /**
@@ -109,6 +118,7 @@ class PerfbasePlugin {
     {
         $this->load_config();
         $this->init_admin();
+        $this->init_sending();
 
         if (!$this->is_enabled()) {
             return;
@@ -157,10 +167,38 @@ class PerfbasePlugin {
                 'proxy' => $this->config['proxy'] ?: null,
             ]);
 
-            $this->perfbase = new Perfbase($config);
+            $this->perfbase = new Perfbase($config, $this->extension);
         } catch (\Exception $e) {
             // $this->perfbase remains null — lifecycle classes check for it.
             $this->handleProfilingError($e, $this->config, 'sdk_init');
+        }
+    }
+
+    /**
+     * Buffered sending: the WP-Cron event and the WP-CLI commands.
+     *
+     * @return void
+     */
+    private function init_sending(): void
+    {
+        $sending = new Sending($this);
+        $sending->register();
+
+        if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
+            \WP_CLI::add_command('perfbase', new PerfbaseCommand($this, $sending));
+        }
+    }
+
+    /**
+     * Drop the trace of the current request: it will be neither sent nor stored.
+     *
+     * @return void
+     */
+    public function discard_trace(): void
+    {
+        if ($this->active_lifecycle) {
+            $this->active_lifecycle->discard();
+            $this->active_lifecycle = null;
         }
     }
 
@@ -226,6 +264,7 @@ class PerfbasePlugin {
             return;
         }
 
+        $lifecycle->setExtension($this->extension);
         $lifecycle->startProfiling();
         $this->active_lifecycle = $lifecycle;
     }
@@ -279,6 +318,14 @@ class PerfbasePlugin {
             return null;
         }
 
+        // A cron run for sending alone would leave a new trace to send, every time.
+        if (
+            ((defined('DOING_CRON') && DOING_CRON) || (defined('WP_CLI') && WP_CLI && $this->isCliCronRun()))
+            && Sending::onlySendingIsDue()
+        ) {
+            return null;
+        }
+
         // AJAX requests (detected via DOING_AJAX constant)
         if (defined('DOING_AJAX') && DOING_AJAX && !empty($this->config['profile_ajax'])) {
             return new AjaxRequestLifecycle($this->getAjaxActionName(), $this, $this->request_context);
@@ -325,6 +372,19 @@ class PerfbasePlugin {
         // phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
         return sanitize_key((string) $action) ?: 'unknown';
+    }
+
+    /**
+     * Whether this is `wp cron ...`, also with options before the command.
+     *
+     * @return bool
+     */
+    private function isCliCronRun(): bool
+    {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only compared with a fixed word.
+        $arguments = isset($_SERVER['argv']) && is_array($_SERVER['argv']) ? $_SERVER['argv'] : [];
+
+        return in_array('cron', $arguments, true);
     }
 
     /**
