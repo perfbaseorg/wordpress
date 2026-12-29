@@ -152,6 +152,13 @@ define('PERFBASE_PROFILE_HTTP_STATUS_CODES', '200-299,500-599');
 define('PERFBASE_DEBUG', false);
 define('PERFBASE_LOG_ERRORS', true);
 
+// Sending (see "Sending" below)
+define('PERFBASE_SENDING', 'sync');          // sync, database or file
+define('PERFBASE_SENDING_EVERY', 1);         // minutes; 0 = run "wp perfbase sync" yourself
+define('PERFBASE_BUFFER_MAX_MB', 100);
+define('PERFBASE_BUFFER_MAX_HOURS', 24);
+// define('PERFBASE_BUFFER_PATH', '/var/lib/my-site/perfbase'); // needed for "file"
+
 // Trace metadata helpers
 define('PERFBASE_ENVIRONMENT', 'production');
 define('PERFBASE_APP_VERSION', '1.0.0');
@@ -177,6 +184,11 @@ Configuration priority is:
 | `sample_rate` | `0.1` | Sampling rate between `0.0` and `1.0` |
 | `timeout` | `10` | Submission timeout in seconds |
 | `proxy` | `''` | Optional outbound proxy |
+| `sending_mode` | `sync` | `sync`, `database` or `file`, see [Sending](#sending) |
+| `sending_every_minutes` | `1` | Minutes between WP-Cron sending runs; `0` for none |
+| `buffer_max_megabytes` | `100` | Largest buffer |
+| `buffer_max_age_hours` | `24` | Oldest trace that is still sent |
+| `buffer_path` | `''` | Folder for `file`, outside the web folder |
 | `flags` | `FeatureFlags::DefaultFlags` | Perfbase extension flags |
 | `profile_http_status_codes` | `array_merge(range(200, 299), range(500, 599))` | HTTP response codes that should be submitted |
 
@@ -243,10 +255,55 @@ The admin page covers the common operational settings:
 - HTTP include patterns
 - HTTP exclude patterns
 - excluded user agents
+- sending mode, trace folder and buffer limits
 
 The admin UI writes the same nested `include` / `exclude` structure used by the runtime. It currently exposes the HTTP filter lists directly and preserves any existing AJAX, cron, and CLI filter arrays already present in saved config.
 
 The HTTP status code setting accepts comma-separated values or ranges such as `200-299, 500-599, 404`. The default is `200-299, 500-599`. Leave it empty if you want to drop all HTTP trace submissions.
+
+## Sending
+
+| Sending mode | What happens | Choose it when |
+| --- | --- | --- |
+| `sync` (default) | Each trace is uploaded when its page load, AJAX call, cron run or command ends | You want no setup and can spare the upload time |
+| `database` | The trace is saved as one row; rows are sent together later | Page loads should wait for one database insert, not for an upload, or you have several web servers |
+| `file` | The trace is saved as one file; files are sent together later | Page loads should wait for one local file write, and you want as few database writes as possible |
+
+Choose the mode under `Settings -> Perfbase -> Sending`, or with `PERFBASE_SENDING` in `wp-config.php`. Constants win over the settings page.
+
+For `database`, nothing else is needed: the plugin creates its table (`wp_perfbase_traces`, with your table prefix) and removes it when you delete the plugin. If the database user may not create tables, traces are sent at once and the reason is logged.
+
+For `file`, give a folder **outside the web folder**, such as `/var/lib/my-site/perfbase`, as `PERFBASE_BUFFER_PATH` or on the settings page. A folder that a web server could serve is refused, and traces are sent at once until you change it. The plugin makes a folder `site-<id>` inside it that only its owner can read, so give each WordPress install its own folder, and run `wp` as the same user as your web server.
+
+### When saved traces are sent
+
+The plugin adds a WP-Cron event that runs every minute. **WP-Cron runs only when somebody visits the site.** On a quiet site, or to send on time, add a real cron job:
+
+```bash
+* * * * * cd /var/www/my-site && wp perfbase sync --quiet
+```
+
+If you do, `define('PERFBASE_SENDING_EVERY', 0);` turns the WP-Cron event off.
+
+- **Several web servers with `file`:** each server has its own files, and WP-Cron runs on only one server at a time. Add the cron job on every server.
+- **Multisite:** every site has its own settings, table and folder. For a real cron job, run each site: `wp site list --field=url | xargs -I{} wp perfbase sync --url={} --quiet`
+
+WP-CLI commands:
+
+- `wp perfbase sync` sends what is waiting. It exits with `1` when sending failed.
+- `wp perfbase sync --dry-run` shows how much is waiting and sends nothing.
+- `wp perfbase clear` deletes what is waiting, table and files. It asks first; `--yes` does not.
+
+Neither sending nor these commands are profiled.
+
+### Limits
+
+- Buffer full (100 MB): new traces are dropped, with at most one log line per hour. The size is checked about every 10 seconds, so it can run slightly over.
+- Trace older than 24 hours: deleted unsent at the next run, and the number is logged.
+- Ingest unreachable, key refused or monthly limit reached: everything waits for the next run.
+- A trace the ingest will never accept (too large or malformed): deleted and logged.
+- Profiling turned off, or no API key: nothing is sent, and what is waiting stays.
+- Before you go back to `sync`, run `wp perfbase sync`: traces still waiting are not sent after the change. `wp perfbase clear` deletes them.
 
 ## Feature flags
 
@@ -281,7 +338,7 @@ At a high level:
 3. On `init`, it detects the current context and starts the appropriate lifecycle
 4. During the request, lightweight hooks add WordPress-specific attributes
 5. On shutdown, HTTP requests are only submitted if their status code is in `profile_http_status_codes`
-6. On `shutdown`, the lifecycle stops the span and submits the trace
+6. On `shutdown`, the lifecycle stops the span and submits the trace, or saves it for later sending (see [Sending](#sending))
 
 The plugin also adds context through WordPress hooks such as:
 
@@ -354,6 +411,10 @@ Perfbase does not collect:
 
 Database metadata added by the WordPress plugin is limited to aggregate query counts and timing information when available. Outbound URLs recorded by the extension have credentials, query strings and fragments removed. The native profiler may capture additional context depending on enabled Perfbase extension feature flags and application code.
 
+## Buffered traces and privacy
+
+With `database` or `file`, traces, with the data listed above, stay on your server until they are sent. They are deleted once sent, or unsent after `buffer_max_age_hours` at the next sending run.
+
 ## Example production setup
 
 For a typical production site:
@@ -389,6 +450,8 @@ bash -c "$(curl -fsSL https://cdn.perfbase.com/install.sh)"
 
 ### No traces are appearing
 
+With `database` or `file`, run `wp perfbase sync`: it says what stops the sending.
+
 Check these first:
 
 - profiling is enabled
@@ -403,6 +466,7 @@ Check these first:
 To reduce overhead:
 
 - lower `sample_rate`
+- save traces and send them later (see [Sending](#sending))
 - leave `TrackCpuTime` and `TrackMemoryAllocation` off
 - disable other feature flags you do not need
 - avoid profiling admin traffic unless you need it

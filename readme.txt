@@ -35,7 +35,7 @@ Service name: Perfbase APM platform and the configured Perfbase ingest API endpo
 
 Service policies: [Perfbase Privacy Policy](https://perfbase.com/privacy/) and [Perfbase Terms](https://perfbase.com/terms/).
 
-When data is sent: trace data is sent only after a Perfbase API key is configured, profiling is enabled, the request passes the configured sampling rate, include/exclude filters, user-agent exclusions, request-type toggles, and HTTP status-code rules. For HTTP, AJAX, cron, and WP-CLI lifecycles, submission normally happens at the end of the lifecycle or during shutdown. The plugin does not submit profiling traces while profiling is disabled or while no API key is configured.
+When data is sent: trace data is sent only after a Perfbase API key is configured, profiling is enabled, the request passes the configured sampling rate, include/exclude filters, user-agent exclusions, request-type toggles, and HTTP status-code rules. For HTTP, AJAX, cron, and WP-CLI lifecycles, submission normally happens at the end of the lifecycle or during shutdown. The plugin does not submit profiling traces while profiling is disabled or while no API key is configured. If you choose buffered sending, traces are first saved on your server (see "Buffered sending") and sent in bulk by WP-Cron or `wp perfbase sync`.
 
 Perfbase can send:
 
@@ -70,6 +70,17 @@ Extension installer and CDN: the plugin runtime does not call `cdn.perfbase.com`
 6. Enable profiling and choose an appropriate sample rate.
 
 Do not use GitHub's automatically generated "Source code" archives for manual WordPress installs. Those archives are source snapshots for developers and do not include production Composer dependencies.
+
+= Buffered sending (optional) =
+
+By default each trace is sent when its request ends. Under Settings -> Perfbase -> Sending you can instead save traces in the database, or in files, and send them together.
+
+* Database: the plugin creates its own table and removes it when the plugin is deleted.
+* Files: give a folder outside the web folder (`PERFBASE_BUFFER_PATH` or the settings page). A folder the web server could serve is refused.
+* WP-Cron sends every minute, but only when somebody visits the site. A real cron job sends on time: `* * * * * cd /var/www/my-site && wp perfbase sync --quiet`
+* With files on several web servers, run that cron job on every server.
+* `wp perfbase sync --dry-run` shows what is waiting; `wp perfbase clear` deletes it.
+* The buffer holds at most 100 MB and traces are kept at most 24 hours. Both can be changed.
 
 = Installing the Perfbase extension =
 
@@ -142,11 +153,13 @@ See the External Services section for the full data disclosure. The key distinct
 
 = Can I reduce production overhead? =
 
-Yes. Lower the sample rate, disable profiling for admin traffic, and narrow the include and exclude filters.
+Yes. Choose buffered sending so that page loads do not wait for an upload, lower the sample rate, disable profiling for admin traffic, and narrow the include and exclude filters.
 
 == Privacy ==
 
 This plugin connects to Perfbase's external service when profiling is enabled. It sends profiling trace data and request metadata to the configured Perfbase API endpoint.
+
+With buffered sending, traces are kept in your site's database or in a folder outside the web folder until they are sent. They are deleted once sent, or unsent once older than the configured number of hours (24 by default) at the next sending run.
 
 Data submission requires explicit configuration of a Perfbase API key and the Enable Profiling setting. The plugin does not submit traces while profiling is disabled or while no API key is configured.
 
@@ -155,6 +168,10 @@ Administrators should review their site's privacy policy and disclose their use 
 == Changelog ==
 
 = Unreleased =
+
+* New: buffered sending. Traces can be saved in the database or in files and sent together by WP-Cron or `wp perfbase sync`. Sending at once stays the default.
+* New WP-CLI commands `wp perfbase sync` and `wp perfbase clear`.
+* Uninstalling on a multisite network now cleans up every site, not only the first 100.
 
 * Supports PHP 8.5 and 8.6, and is tested up to WordPress 7.1.
 * The minimum WordPress version check now matches the declared requirement (5.3).
