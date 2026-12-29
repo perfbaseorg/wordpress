@@ -322,10 +322,10 @@ wp perfbase show                                    # the newest trace that wait
 
 The plugin passes SDK feature flags straight through to the Perfbase extension.
 
-The admin UI offers every flag the extension honours: `UsePreciseClock`, `TrackCpuTime`, `TrackMemoryAllocation`, `TrackOpcache`, `TrackExceptions`, `TrackErrors`, `TrackMagicMethods`, `TrackPdo`, `TrackMongodb`, `TrackElasticsearch`, `TrackCaches`, `TrackHttp`, `TrackMail`, `TrackFileCompilation`, `TrackFileOperations`, `TrackStreams` (PHP 8.6+), `TrackProc` and `TrackProcessList`. See the [PHP SDK README](https://github.com/perfbaseorg/php-sdk#available-feature-flags) for details.
+The admin UI offers every flag the extension honours: `UsePreciseClock`, `TrackCpuTime`, `TrackMemoryAllocation`, `TrackOpcache`, `TrackExceptions`, `TrackErrors`, `TrackMagicMethods`, `TrackPdo`, `TrackMongodb`, `TrackElasticsearch`, `TrackCaches`, `TrackHttp`, `TrackMail`, `TrackFileCompilation`, `TrackFileOperations`, `TrackStreams` (PHP 8.6+), `TrackProc`, `TrackProcessList` and `TrackHost`. `TrackHost` describes the server: host name, kernel, processors, memory and disks. See the [PHP SDK README](https://github.com/perfbaseorg/php-sdk#available-feature-flags) for details.
 
-- The default is the SDK's `DefaultFlags`: everything except `TrackCpuTime` and `TrackMemoryAllocation`, the two most expensive.
-- `0` (nothing checked) uses the extension default: everything except `UsePreciseClock` and `TrackCpuTime`.
+- The default is the SDK's `DefaultFlags`: everything except `TrackCpuTime`, `TrackMemoryAllocation` and `TrackProcessList`.
+- `0` (nothing checked) uses the extension default: everything except `UsePreciseClock`, `TrackCpuTime` and `TrackProcessList`.
 - Any other combination enables exactly the flags selected.
 
 `wp-config.php` runs before the plugin's autoloader, so `PERFBASE_FLAGS` must be an integer there, not a `FeatureFlags::` expression:
@@ -480,7 +480,7 @@ To reduce overhead:
 
 - lower `sample_rate`
 - save traces and send them later (see [Sending](#sending))
-- leave `TrackCpuTime` and `TrackMemoryAllocation` off
+- leave `TrackCpuTime`, `TrackMemoryAllocation` and `TrackProcessList` off
 - disable other feature flags you do not need
 - avoid profiling admin traffic unless you need it
 - narrow your include filters

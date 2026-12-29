@@ -13,6 +13,12 @@ use Perfbase\SDK\FeatureFlags;
  */
 class ConfigManager
 {
+    /** Marks settings saved since the default flags changed. */
+    public const FLAGS_VERSION = 2;
+
+    /** DefaultFlags before the list of running programs became opt-in. */
+    private const PREVIOUS_DEFAULT_FLAGS = 16775265;
+
     /**
      * Get the default HTTP status codes that should be submitted.
      *
@@ -258,6 +264,16 @@ class ConfigManager
      */
     private function migrateLegacyConfig(array $config): array
     {
+        // A stored copy of the previous default follows the new one. Settings saved
+        // since carry `flags_version`, and keep that number as a choice of their own.
+        if (
+            empty($config['flags_version'])
+            && is_numeric($config['flags'] ?? null)
+            && (int) $config['flags'] === self::PREVIOUS_DEFAULT_FLAGS
+        ) {
+            $config['flags'] = FeatureFlags::DefaultFlags;
+        }
+
         $include = isset($config['include']) && is_array($config['include'])
             ? $config['include']
             : [];
@@ -298,6 +314,8 @@ class ConfigManager
      */
     public function updateConfig(array $config): bool
     {
+        $config['flags_version'] = self::FLAGS_VERSION;
+
         return update_option('perfbase_settings', $config);
     }
 

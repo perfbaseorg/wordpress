@@ -173,6 +173,7 @@ Administrators should review their site's privacy policy and disclose their use 
 * New: buffered sending. Traces can be saved in the database or in files and sent together by WP-Cron or `wp perfbase sync`. Sending at once stays the default.
 * New WP-CLI commands `wp perfbase sync` and `wp perfbase clear`.
 * New WP-CLI command `wp perfbase show`, which prints what a trace holds without sending it.
+* Requires Perfbase PHP SDK 1.11. By default the list of running programs is no longer recorded; a new setting, Track Server Details, covers the server's host name, kernel, processors, memory and disks and is on. A site that kept the previous default flags gets the new ones.
 * Uninstalling on a multisite network now cleans up every site, not only the first 100.
 
 * Supports PHP 8.5 and 8.6, and is tested up to WordPress 7.1.
@@ -181,7 +182,6 @@ Administrators should review their site's privacy policy and disclose their use 
 * Settings: removed feature flags that never had any effect (wall time, arguments, file definitions, sessions, serialization, regex) and added stream error tracking (PHP 8.6+).
 * Outbound HTTP request metadata is now recorded when the extension's default feature set is selected.
 * Request URLs now keep their query string, with credential-looking parameters (tokens, passwords, API keys, signatures, nonces, session IDs, email addresses, password-reset keys and logins) redacted.
-* Requires Perfbase PHP SDK 1.9.
 * Built with production Composer dependencies and tag-synced plugin metadata.
 * Turning off the AJAX or cron profiling toggle now stops those requests being profiled. They were previously still recorded through the HTTP request lifecycle.
 * The PERFBASE_ENVIRONMENT constant now sets the environment trace attribute on WordPress 5.5 and newer. It was previously ignored there.

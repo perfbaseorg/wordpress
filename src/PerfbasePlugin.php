@@ -450,7 +450,7 @@ class PerfbasePlugin {
      * Whether a regular (non opt-in) feature is active under the configured mask.
      *
      * Mirrors the extension: a mask with no regular flags (0, or only the
-     * opt-in UsePreciseClock / TrackCpuTime) means the default feature set,
+     * opt-in UsePreciseClock / TrackCpuTime / TrackProcessList) means the default feature set,
      * which contains every regular flag; otherwise the mask is exact.
      *
      * @param int $flag
@@ -459,7 +459,8 @@ class PerfbasePlugin {
     private function isFeatureEnabled(int $flag): bool
     {
         $flags = (int) ($this->config['flags'] ?? 0);
-        $regularFlags = $flags & ~(FeatureFlags::UsePreciseClock | FeatureFlags::TrackCpuTime);
+        $optIn = FeatureFlags::UsePreciseClock | FeatureFlags::TrackCpuTime | FeatureFlags::TrackProcessList;
+        $regularFlags = $flags & ~$optIn;
 
         return $regularFlags === 0 || ($flags & $flag) !== 0;
     }

@@ -1025,6 +1025,7 @@ class PerfbaseAdmin {
                 FeatureFlags::TrackCpuTime => __('Track CPU Time', 'perfbase'),
                 FeatureFlags::TrackMemoryAllocation => __('Track Memory Allocation', 'perfbase'),
                 FeatureFlags::TrackOpcache => __('Track OPcache Stats', 'perfbase'),
+                FeatureFlags::TrackHost => __('Track Server Details', 'perfbase'),
             ],
             __('Application behavior', 'perfbase') => [
                 FeatureFlags::TrackExceptions => __('Track Exceptions', 'perfbase'),
@@ -1067,10 +1068,10 @@ class PerfbaseAdmin {
         echo '</div>';
 
         echo '<p class="description">';
-        esc_html_e('Some capabilities may increase profiling overhead on busy sites. CPU time and memory tracking cost the most.', 'perfbase');
+        esc_html_e('Some capabilities may increase profiling overhead on busy sites. CPU time and memory tracking cost the most. Server Details describes the server: host name, kernel, processors, memory and disks.', 'perfbase');
         echo '</p>';
         echo '<p class="description">';
-        esc_html_e('Leaving every box unchecked uses the extension default: everything except Precise Clock and CPU Time.', 'perfbase');
+        esc_html_e('Leaving every box unchecked uses the extension default: everything except Precise Clock, CPU Time and Process List.', 'perfbase');
         echo '</p>';
     }
 
@@ -1182,6 +1183,7 @@ class PerfbaseAdmin {
             }
         }
         $sanitized['flags'] = $flags & FeatureFlags::ValidFlagsMask;
+        $sanitized['flags_version'] = ConfigManager::FLAGS_VERSION;
 
         $sanitized += $this->sanitizeSendingSettings((array) $input, $existing);
 
