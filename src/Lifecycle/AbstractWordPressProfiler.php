@@ -38,6 +38,12 @@ abstract class AbstractWordPressProfiler
     protected ?int $httpStatusCode = null;
 
     /**
+     * Whether the extension holds a trace of this lifecycle. A lifecycle that
+     * never started must not reset the extension, which other code may use.
+     */
+    private bool $ownsTrace = false;
+
+    /**
      * @param string $spanName
      * @param PerfbasePlugin $plugin
      */
@@ -68,6 +74,7 @@ abstract class AbstractWordPressProfiler
                 return;
             }
 
+            $this->ownsTrace = true;
             $this->perfbase->startTraceSpan($this->spanName);
             $this->setDefaultAttributes();
         } catch (\Throwable $e) {
@@ -96,8 +103,9 @@ abstract class AbstractWordPressProfiler
                 return;
             }
 
+            $this->ownsTrace = true;
+
             if (!$this->shouldSubmitTrace()) {
-                $this->perfbase->reset();
                 return;
             }
 
@@ -116,6 +124,29 @@ abstract class AbstractWordPressProfiler
             }
         } catch (\Throwable $e) {
             $this->handleProfilingError($e, $this->config, 'stop');
+        } finally {
+            // The SDK keeps the trace after a failed upload.
+            $this->discard();
+        }
+    }
+
+    /**
+     * Clear this lifecycle's trace from the extension, whether it was sent or not.
+     *
+     * @return void
+     */
+    public function discard(): void
+    {
+        if (!$this->perfbase || !$this->ownsTrace) {
+            return;
+        }
+
+        $this->ownsTrace = false;
+
+        try {
+            $this->perfbase->reset();
+        } catch (\Throwable $e) {
+            $this->handleProfilingError($e, $this->config, 'reset');
         }
     }
 
