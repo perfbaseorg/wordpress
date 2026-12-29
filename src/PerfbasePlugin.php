@@ -203,6 +203,24 @@ class PerfbasePlugin {
     }
 
     /**
+     * Profile a command that `wp perfbase show` is about to run, in place of
+     * the request's own trace. on_shutdown() finishes it, also when the command
+     * ends the process.
+     *
+     * @internal
+     * @return void
+     */
+    public function record_command(CliLifecycle $lifecycle): void
+    {
+        $this->discard_trace();
+
+        $lifecycle->record();
+        $lifecycle->setExtension($this->extension);
+        $lifecycle->startProfiling();
+        $this->active_lifecycle = $lifecycle;
+    }
+
+    /**
      * Initialize admin interface
      *
      * @return void

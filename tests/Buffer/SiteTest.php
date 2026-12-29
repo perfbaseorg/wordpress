@@ -109,22 +109,6 @@ class SiteTest extends BufferTestCase
     // WP-CLI
     // ------------------------------------------------------------------
 
-    /** @param array<int, string> $arguments */
-    private function wp(array $arguments, string $input = ''): array
-    {
-        $cli = (string) getenv('PERFBASE_WP_CLI');
-        if ($cli === '') {
-            $this->markTestSkipped('No WP-CLI given.');
-        }
-        $command = array_merge([PHP_BINARY, $cli, '--path=' . getenv('PERFBASE_SITE'), '--allow-root', '--no-color'], $arguments);
-        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['PERFBASE_HOME' => 'http://example.test'] + getenv());
-        fwrite($pipes[0], $input);
-        fclose($pipes[0]);
-        $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
-
-        return [proc_close($process), $output];
-    }
-
     /** @dataProvider stores */
     public function testTheCommandsSendShowAndClear(string $mode): void
     {

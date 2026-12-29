@@ -289,6 +289,22 @@ abstract class BufferTestCase extends TestCase
         }
     }
 
+    /** @param array<int, string> $arguments */
+    protected function wp(array $arguments, string $input = '', array $environment = []): array
+    {
+        $cli = (string) getenv('PERFBASE_WP_CLI');
+        if ($cli === '') {
+            $this->markTestSkipped('No WP-CLI given.');
+        }
+        $command = array_merge([PHP_BINARY, $cli, '--path=' . getenv('PERFBASE_SITE'), '--allow-root', '--no-color'], $arguments);
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $environment + ['PERFBASE_HOME' => 'http://example.test'] + getenv());
+        fwrite($pipes[0], $input);
+        fclose($pipes[0]);
+        $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+
+        return [proc_close($process), $output];
+    }
+
     protected function output(string $name): string
     {
         clearstatcache();

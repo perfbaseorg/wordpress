@@ -48,6 +48,12 @@ abstract class AbstractWordPressProfiler
 
     private ?ExtensionInterface $extension = null;
 
+    /** Whether the trace is only read, for `wp perfbase show`. */
+    private bool $recording = false;
+
+    /** @var array<int, string> */
+    private array $recorded = [];
+
     /**
      * @param string $spanName
      * @param PerfbasePlugin $plugin
@@ -75,7 +81,8 @@ abstract class AbstractWordPressProfiler
                 return;
             }
 
-            if (!$this->passesSampleRateCheck() || !$this->shouldProfile()) {
+            // A command that is run to see its trace is always recorded.
+            if ((!$this->recording && !$this->passesSampleRateCheck()) || !$this->shouldProfile()) {
                 return;
             }
 
@@ -111,6 +118,11 @@ abstract class AbstractWordPressProfiler
             $this->ownsTrace = true;
 
             if (!$this->shouldSubmitTrace()) {
+                return;
+            }
+
+            if ($this->recording) {
+                $this->recorded[] = $this->takeTrace()['payload'];
                 return;
             }
 
@@ -150,12 +162,39 @@ abstract class AbstractWordPressProfiler
     }
 
     /**
+     * Keep the trace of this lifecycle to be read: it is neither sent nor stored.
+     */
+    public function record(): void
+    {
+        $this->recording = true;
+    }
+
+    /**
+     * @return array<int, string> The traces of a recording lifecycle
+     */
+    public function recorded(): array
+    {
+        return $this->recorded;
+    }
+
+    /**
      * Take the finished trace from the extension and keep it for later sending.
      */
     private function bufferTrace(TraceBuffer $buffer): void
     {
+        $trace = $this->takeTrace();
+        $buffer->store($trace['payload'], $trace['version'], $trace['wire']);
+    }
+
+    /**
+     * Read the finished trace and clear it from the extension.
+     *
+     * @return array{payload: string, version: string, wire: int}
+     */
+    private function takeTrace(): array
+    {
         if (!$this->perfbase) {
-            return;
+            throw new PerfbaseException('Extension returned no usable trace');
         }
 
         $extension = $this->extension ?? new PerfbaseExtension();
@@ -172,7 +211,7 @@ abstract class AbstractWordPressProfiler
             throw new PerfbaseException('Extension returned no usable trace');
         }
 
-        $buffer->store($payload, $version, $wireVersion);
+        return ['payload' => $payload, 'version' => $version, 'wire' => $wireVersion];
     }
 
     /**

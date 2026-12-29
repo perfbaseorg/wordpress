@@ -294,6 +294,8 @@ WP-CLI commands:
 - `wp perfbase sync --dry-run` shows how much is waiting and sends nothing.
 - `wp perfbase clear` deletes what is waiting, table and files. It asks first; `--yes` does not.
 
+- `wp perfbase show` prints what a trace holds, see "Show what is sent".
+
 Neither sending nor these commands are profiled.
 
 ### Limits
@@ -304,6 +306,17 @@ Neither sending nor these commands are profiled.
 - A trace the ingest will never accept (too large or malformed): deleted and logged.
 - Profiling turned off, or no API key: nothing is sent, and what is waiting stays.
 - Before you go back to `sync`, run `wp perfbase sync`: traces still waiting are not sent after the change. `wp perfbase clear` deletes them.
+
+## Show what is sent
+
+`wp perfbase show` prints a trace in readable form and sends nothing: its attributes, calls, queries, messages and server details.
+
+```bash
+wp perfbase show --run="post list"                  # run a command and print its trace
+wp perfbase show                                    # the newest trace that waits (database or file)
+```
+
+`--run` really runs the command. It ignores the sample rate, but not `profile_cli` (which must be on) or your `include` and `exclude` lists. It needs an extension that has `perfbase_decode()`.
 
 ## Feature flags
 

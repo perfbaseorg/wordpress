@@ -80,6 +80,7 @@ By default each trace is sent when its request ends. Under Settings -> Perfbase 
 * WP-Cron sends every minute, but only when somebody visits the site. A real cron job sends on time: `* * * * * cd /var/www/my-site && wp perfbase sync --quiet`
 * With files on several web servers, run that cron job on every server.
 * `wp perfbase sync --dry-run` shows what is waiting; `wp perfbase clear` deletes it.
+* `wp perfbase show` prints what the newest waiting trace holds; `wp perfbase show --run="<command>"` runs a command and prints its trace. Neither sends anything.
 * The buffer holds at most 100 MB and traces are kept at most 24 hours. Both can be changed.
 
 = Installing the Perfbase extension =
@@ -171,6 +172,7 @@ Administrators should review their site's privacy policy and disclose their use 
 
 * New: buffered sending. Traces can be saved in the database or in files and sent together by WP-Cron or `wp perfbase sync`. Sending at once stays the default.
 * New WP-CLI commands `wp perfbase sync` and `wp perfbase clear`.
+* New WP-CLI command `wp perfbase show`, which prints what a trace holds without sending it.
 * Uninstalling on a multisite network now cleans up every site, not only the first 100.
 
 * Supports PHP 8.5 and 8.6, and is tested up to WordPress 7.1.

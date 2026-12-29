@@ -159,6 +159,25 @@ class DatabaseBuffer extends TraceBuffer
         return (int) ($rows[0]['total'] ?? 0);
     }
 
+    public function newest(): ?string
+    {
+        global $wpdb;
+
+        $table = self::table();
+        // The id first: MySQL cannot sort rows that carry large payloads.
+        $last = $this->rows("SELECT id FROM $table ORDER BY created_at DESC, id DESC LIMIT 1");
+
+        if ($last === []) {
+            return null;
+        }
+
+        $rows = $this->rows($wpdb->prepare("SELECT payload FROM $table WHERE id = %d", (int) $last[0]['id']));
+        $payload = $rows === [] ? false : base64_decode((string) $rows[0]['payload'], true);
+        $wpdb->flush();
+
+        return $payload === false ? null : $payload;
+    }
+
     public function claim(string $token): ?array
     {
         global $wpdb;
