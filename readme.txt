@@ -168,7 +168,7 @@ Administrators should review their site's privacy policy and disclose their use 
 
 == Changelog ==
 
-= Unreleased =
+= 1.9.0 =
 
 * New: buffered sending. Traces can be saved in the database or in files and sent together by WP-Cron or `wp perfbase sync`. Sending at once stays the default.
 * New WP-CLI commands `wp perfbase sync` and `wp perfbase clear`.
@@ -192,6 +192,6 @@ Administrators should review their site's privacy policy and disclose their use 
 
 == Upgrade Notice ==
 
-= Unreleased =
+= 1.9.0 =
 
 Tagged Perfbase WordPress plugin release.
