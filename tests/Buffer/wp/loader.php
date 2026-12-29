@@ -16,9 +16,7 @@ require_once $perfbase_repository . '/tests/Buffer/FakeExtension.php';
 require_once $perfbase_repository . '/perfbase.php';
 
 // As an extension that can print traces, unless a test wants an older one.
-if (!getenv('PERFBASE_TEST_OLD_EXTENSION')) {
-    require_once $perfbase_repository . '/tests/Buffer/wp/decode.php';
-}
+require_once $perfbase_repository . '/tests/Buffer/wp/decode.php';
 
 if (defined('WP_CLI') && WP_CLI) {
     require_once $perfbase_repository . '/tests/Buffer/wp/commands.php';
