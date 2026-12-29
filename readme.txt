@@ -168,14 +168,13 @@ Administrators should review their site's privacy policy and disclose their use 
 
 == Changelog ==
 
-= 1.9.0 =
+= Unreleased =
 
 * New: buffered sending. Traces can be saved in the database or in files and sent together by WP-Cron or `wp perfbase sync`. Sending at once stays the default.
 * New WP-CLI commands `wp perfbase sync` and `wp perfbase clear`.
 * New WP-CLI command `wp perfbase show`, which prints what a trace holds without sending it.
 * Requires Perfbase PHP SDK 1.11. By default the list of running programs is no longer recorded; a new setting, Track Server Details, covers the server's host name, kernel, processors, memory and disks and is on. A site that kept the previous default flags gets the new ones.
 * Uninstalling on a multisite network now cleans up every site, not only the first 100.
-
 * Supports PHP 8.5 and 8.6, and is tested up to WordPress 7.1.
 * The minimum WordPress version check now matches the declared requirement (5.3).
 * Traces of AJAX, cron, WP-CLI and page requests now say which version of the plugin recorded them.
@@ -192,6 +191,6 @@ Administrators should review their site's privacy policy and disclose their use 
 
 == Upgrade Notice ==
 
-= 1.9.0 =
+= Unreleased =
 
 Tagged Perfbase WordPress plugin release.
