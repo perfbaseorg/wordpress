@@ -541,8 +541,10 @@ class RequestContextTest extends BaseWordPressTest
 
         // Action should NOT include query parameters
         $this->assertEquals('POST /wp-cron.php', $attributes['action']);
-        // http_url keeps the query string (action is the low-cardinality field)
-        $this->assertEquals('http://example.com/wp-cron.php?doing_wp_cron=REDACTED', $attributes['http_url']);
+        // http_url keeps the query string (action is the low-cardinality field).
+        // The SDK redacts parameters by name; the extension hides values that
+        // look secret, such as this one (its test: masking/tests.rs).
+        $this->assertEquals('http://example.com/wp-cron.php?doing_wp_cron=1760930969.8033809661865234375000', $attributes['http_url']);
     }
 
     public function testGetRequestAttributesExtractsAjaxAction()
