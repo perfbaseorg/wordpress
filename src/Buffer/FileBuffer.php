@@ -6,8 +6,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-use RuntimeException;
-
 // Plain file functions: WP_Filesystem asks for FTP credentials on some hosts, and cannot rename atomically.
 // phpcs:disable WordPress.WP.AlternativeFunctions
 
@@ -147,10 +145,10 @@ class FileBuffer extends TraceBuffer
 
         try {
             if (@file_put_contents($temporary, $data) !== strlen($data)) {
-                throw new RuntimeException('Short write');
+                throw new BufferException('Short write');
             }
             if (!@chmod($temporary, 0600) || !@rename($temporary, $this->directory . '/' . $name)) {
-                throw new RuntimeException('Cannot finish the file');
+                throw new BufferException('Cannot finish the file');
             }
         } finally {
             // Still there only if something above failed.
@@ -225,6 +223,7 @@ class FileBuffer extends TraceBuffer
                 || !is_string($header['t'] ?? null)
                 || $payload === ''
                 || ($header['s'] ?? null) !== strlen($payload)
+                || self::header($header) === null
             ) {
                 @unlink($mine);
                 $damaged++;
@@ -303,7 +302,7 @@ class FileBuffer extends TraceBuffer
 
         // Another request may create it at the same moment.
         if (!@mkdir($this->directory, 0700, true) && !is_dir($this->directory)) {
-            throw new RuntimeException('Cannot create the trace folder');
+            throw new BufferException('Cannot create the trace folder');
         }
 
         @chmod($this->directory, 0700);
@@ -323,7 +322,7 @@ class FileBuffer extends TraceBuffer
 
         $names = @scandir($this->directory);
         if ($names === false) {
-            throw new RuntimeException('Cannot read the trace folder');
+            throw new BufferException('Cannot read the trace folder. Run `wp perfbase sync` as the user of your site.');
         }
 
         $files = [];

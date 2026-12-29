@@ -25,8 +25,11 @@ abstract class TraceBuffer
     /** `PBB1`, before the first trace. */
     protected const BODY_BYTES = 4;
 
-    /** Around each payload: two lengths, and a header of 1024 bytes at most. */
-    private const FRAME_BYTES = 1032;
+    /** The ingest refuses the whole request over a longer header. */
+    private const HEADER_BYTES = 1024;
+
+    /** Around each payload: two lengths of 4 bytes and the header. */
+    private const FRAME_BYTES = self::HEADER_BYTES + 8;
 
     /** @var array<string, int> When each message was last logged by this process. */
     private static array $loggedAt = [];
@@ -133,9 +136,30 @@ abstract class TraceBuffer
                 throw $e;
             }
 
-            // The class only: a message could quote the whole trace.
-            self::log($this->config, sprintf('a trace could not be stored (%s).', get_class($e)));
+            self::log($this->config, sprintf('a trace could not be stored (%s).', self::reason($e)));
         }
+    }
+
+    /**
+     * The header of a trace in a request, or null when the ingest could never read it.
+     *
+     * @param array<string, mixed> $trace
+     */
+    public static function header(array $trace): ?string
+    {
+        // Not wp_json_encode(): it changes bytes that are not UTF-8, and the ingest would answer to another name.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+        $header = json_encode(['id' => $trace['id'], 'w' => $trace['w'], 'v' => $trace['v'], 't' => $trace['t']]);
+
+        return $header === false || strlen($header) > self::HEADER_BYTES ? null : $header;
+    }
+
+    /**
+     * What may be said about a failure: any other message could quote a whole trace.
+     */
+    public static function reason(\Throwable $exception): string
+    {
+        return $exception instanceof BufferException ? $exception->getMessage() : get_class($exception);
     }
 
     /** Chance to repair the store after a trace could not be kept. */

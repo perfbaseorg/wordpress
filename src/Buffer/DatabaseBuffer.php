@@ -6,8 +6,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-use RuntimeException;
-
 // The table name comes from $wpdb->prefix and a constant; every value is passed through prepare().
 // phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
@@ -215,19 +213,7 @@ class DatabaseBuffer extends TraceBuffer
             while (($row = array_shift($rows)) !== null) {
                 $payload = base64_decode((string) $row['payload'], true);
 
-                if (
-                    $payload === false
-                    || $payload === ''
-                    || strlen($payload) !== (int) $row['size']
-                    || (string) $row['uuid'] === ''
-                    || (string) $row['extension_version'] === ''
-                    || (int) $row['wire_version'] <= 0
-                ) {
-                    $damaged[] = (int) $row['id'];
-                    continue;
-                }
-
-                $traces[] = [
+                $trace = [
                     'key' => (int) $row['id'],
                     'id' => (string) $row['uuid'],
                     'w' => (int) $row['wire_version'],
@@ -235,6 +221,21 @@ class DatabaseBuffer extends TraceBuffer
                     't' => gmdate('Y-m-d\TH:i:s\Z', (int) $row['created_at']),
                     'payload' => $payload,
                 ];
+
+                if (
+                    $payload === false
+                    || $payload === ''
+                    || strlen($payload) !== (int) $row['size']
+                    || $trace['id'] === ''
+                    || $trace['v'] === ''
+                    || $trace['w'] <= 0
+                    || self::header($trace) === null
+                ) {
+                    $damaged[] = $trace['key'];
+                    continue;
+                }
+
+                $traces[] = $trace;
             }
         }
 
@@ -293,7 +294,7 @@ class DatabaseBuffer extends TraceBuffer
         }
 
         if ($result === false) {
-            throw new RuntimeException('The database refused a statement');
+            throw new BufferException('The database refused a statement');
         }
 
         return (int) $result;
@@ -315,7 +316,7 @@ class DatabaseBuffer extends TraceBuffer
         }
 
         if ($failed) {
-            throw new RuntimeException('The database refused a statement');
+            throw new BufferException('The database refused a statement');
         }
 
         return $rows;

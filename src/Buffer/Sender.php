@@ -7,7 +7,6 @@ if (!defined('ABSPATH')) {
 }
 
 use Perfbase\SDK\Config;
-use RuntimeException;
 
 // php://temp is a memory stream, not a file.
 // phpcs:disable WordPress.WP.AlternativeFunctions
@@ -51,8 +50,7 @@ class Sender
         try {
             $error = $this->send();
         } catch (\Throwable $e) {
-            // The class only: a message could quote a trace.
-            $error = sprintf('sending failed (%s), the traces are kept.', get_class($e));
+            $error = sprintf('sending failed (%s), the traces are kept.', TraceBuffer::reason($e));
         }
 
         if ($error !== null) {
@@ -209,24 +207,20 @@ class Sender
     {
         $stream = fopen('php://temp', 'w+b');
         if ($stream === false) {
-            throw new RuntimeException('No room to build the request');
+            throw new BufferException('No room to build the request');
         }
 
         $write = static function (string $bytes) use ($stream): void {
             if (@fwrite($stream, $bytes) !== strlen($bytes)) {
-                throw new RuntimeException('No room to build the request');
+                throw new BufferException('No room to build the request');
             }
         };
 
         try {
             $write('PBB1');
             foreach ($traces as $i => $trace) {
-                $header = (string) wp_json_encode([
-                    'id' => $trace['id'],
-                    'w' => $trace['w'],
-                    'v' => $trace['v'],
-                    't' => $trace['t'],
-                ]);
+                // Checked when the trace was claimed, so there is one.
+                $header = (string) TraceBuffer::header($trace);
                 $write(pack('N', strlen($header)) . $header . pack('N', strlen($trace['payload'])));
                 $write($trace['payload']);
                 unset($traces[$i]['payload'], $trace);

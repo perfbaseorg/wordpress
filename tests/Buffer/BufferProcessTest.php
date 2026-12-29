@@ -235,7 +235,7 @@ class BufferProcessTest extends BufferTestCase
         $result = $this->send();
 
         remove_filter('query', $break);
-        $this->assertSame('sending failed (RuntimeException), the traces are kept.', $result['error']);
+        $this->assertSame('sending failed (The database refused a statement), the traces are kept.', $result['error']);
         $this->assertSame([], $this->requests());
         $this->assertSame(3, $this->buffer()->count());
         $this->assertStringNotContainsString('UPDATE', $this->logged());

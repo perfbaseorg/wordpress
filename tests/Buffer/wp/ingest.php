@@ -2,7 +2,8 @@
 /*
  * A small ingest for the tests, run with `php -S`. It writes what it received
  * to INGEST_DIR, waits as long as the file `delay` says, and accepts every
- * trace. The file `answer` changes what it says: a status code, or a JSON
+ * trace whose header it can read. A header over 1 KB fails the request, as at
+ * the real ingest. The file `answer` changes what it says: a status code, or a JSON
  * object with `status` and `statuses` (per position in the request).
  */
 
@@ -59,6 +60,13 @@ rename($name . '.tmp', $name . '.json');
 
 usleep(1000 * (int) @file_get_contents($directory . '/delay'));
 
+foreach ($traces as $trace) {
+    if (strlen($trace['header_json']) > 1024) {
+        http_response_code(400);
+        exit('Invalid batch');
+    }
+}
+
 $status = (int) (is_array($answer) ? ($answer['status'] ?? 200) : ($answer ?? 200));
 http_response_code($status);
 if ($status !== 200) {
@@ -70,8 +78,11 @@ header('Content-Type: application/json');
 $results = [];
 foreach ($traces as $i => $trace) {
     $given = is_array($answer) ? ($answer['statuses'][$i] ?? 202) : 202;
+    if ($trace['header'] === null) {
+        $given = 400;
+    }
     if ($given !== 0) {
-        $results[] = ['id' => $trace['header']['id'], 'status' => $given, 'error' => $given === 202 ? null : 'jane.doe@example.com'];
+        $results[] = ['id' => $trace['header']['id'] ?? '', 'status' => $given, 'error' => $given === 202 ? null : 'jane.doe@example.com'];
     }
 }
 echo json_encode(['results' => $results]);

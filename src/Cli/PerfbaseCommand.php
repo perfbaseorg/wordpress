@@ -62,7 +62,11 @@ class PerfbaseCommand
         }
 
         if (!empty($options['dry-run'])) {
-            \WP_CLI::log(sprintf('%d traces waiting (%d bytes).', $buffer->count(), $buffer->bytes()));
+            try {
+                \WP_CLI::log(sprintf('%d traces waiting (%d bytes).', $buffer->count(), $buffer->bytes()));
+            } catch (\Throwable $e) {
+                $this->fail($config, $e);
+            }
             return;
         }
 
@@ -108,8 +112,12 @@ class PerfbaseCommand
         }
 
         $waiting = 0;
-        foreach ($buffers as $buffer) {
-            $waiting += $buffer->count();
+        try {
+            foreach ($buffers as $buffer) {
+                $waiting += $buffer->count();
+            }
+        } catch (\Throwable $e) {
+            $this->fail($config, $e);
         }
 
         if ($waiting === 0) {
@@ -126,5 +134,15 @@ class PerfbaseCommand
         }
 
         \WP_CLI::log(sprintf('Deleted %d traces.', $deleted));
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function fail(array $config, \Throwable $e): void
+    {
+        $message = sprintf('the buffer cannot be read (%s).', TraceBuffer::reason($e));
+        TraceBuffer::log($config, $message);
+        \WP_CLI::error('Perfbase: ' . $message);
     }
 }

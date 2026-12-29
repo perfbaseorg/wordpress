@@ -167,6 +167,33 @@ class SiteTest extends BufferTestCase
         $this->assertStringContainsString('Nothing is waiting.', $output);
     }
 
+    public function testTheAdviceOfAFolderThatCannotBeReadReachesTheOperator(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can read every folder.');
+        }
+        $this->configure(['sending_mode' => 'file']);
+        $this->buffer()->store('secretPayload', '1.0.0', 1);
+        $folder = $this->directory . '/buffer/site-1';
+        chmod($folder, 0);
+
+        try {
+            $shown = [(string) $this->send()['error'], $this->logged()];
+            foreach ([['sync'], ['sync', '--dry-run'], ['clear', '--yes']] as $command) {
+                [$code, $output] = $this->wp(array_merge(['perfbase'], $command));
+                $this->assertSame(1, $code, $output);
+                $shown[] = $output;
+            }
+
+            foreach ($shown as $text) {
+                $this->assertStringContainsString('Run `wp perfbase sync` as the user of your site.', $text);
+                $this->assertStringNotContainsString('secretPayload', $text);
+            }
+        } finally {
+            chmod($folder, 0700);
+        }
+    }
+
     public function testTheCommandsExplainWhyNothingIsSent(): void
     {
         $this->configure(['sending_mode' => 'sync']);

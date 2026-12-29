@@ -189,6 +189,35 @@ class BufferedSendingTest extends BufferTestCase
     }
 
     /** @dataProvider stores */
+    public function testATraceWithAHeaderTheIngestCannotReadIsDropped(string $mode): void
+    {
+        global $wpdb;
+
+        if ($mode === 'database' && !getenv('PERFBASE_SQLITE')) {
+            $this->markTestSkipped('MySQL cuts the columns to their length, so only SQLite can hold such a header.');
+        }
+        $this->startIngest();
+        $this->configure(['sending_mode' => $mode]);
+        $this->buffer()->store('one', '1.0.0', 1);
+        $this->buffer()->store('two', '1.0.0', 1);
+        $this->buffer()->store('long', str_repeat('9', 2000), 1);
+        $bad = 1;
+        if ($mode === 'database') {
+            // Not UTF-8, so no JSON can be made of it. A file cannot hold this and still be read.
+            $this->buffer()->store('bytes', '1.0.0', 1);
+            $wpdb->query('UPDATE ' . DatabaseBuffer::table() . " SET extension_version = x'312eff'"
+                . " WHERE payload = '" . base64_encode('bytes') . "'");
+            $bad++;
+        }
+        $this->assertSame(['sent' => 2, 'error' => null], $this->send());
+
+        $this->assertEqualsCanonicalizing([sha1('one'), sha1('two')], $this->sentHashes());
+        $this->assertSame(0, $this->buffer()->count());
+        $this->assertStringContainsString("removed $bad damaged traces", $this->logged());
+        $this->assertStringNotContainsString('refused', $this->logged());
+    }
+
+    /** @dataProvider stores */
     public function testTracesThatAreTooOldAreDeletedUnsent(string $mode): void
     {
         global $wpdb;
@@ -377,7 +406,7 @@ class BufferedSendingTest extends BufferTestCase
         $wpdb->show_errors(false);
 
         $this->assertSame('', $printed);
-        $this->assertStringContainsString('a trace could not be stored (RuntimeException)', $this->logged());
+        $this->assertStringContainsString('a trace could not be stored (The database refused a statement)', $this->logged());
         $this->assertStringNotContainsString('jane.doe', $this->logged());
         $this->assertStringNotContainsString(base64_encode($secret), $this->logged());
         $this->assertStringNotContainsString('INSERT', $this->logged());
