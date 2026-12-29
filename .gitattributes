@@ -9,4 +9,5 @@
 /patchwork.json export-ignore
 /phpstan.neon export-ignore
 /phpunit.xml export-ignore
+/phpunit.wordpress.xml export-ignore
 /tests export-ignore

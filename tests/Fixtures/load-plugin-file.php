@@ -39,6 +39,10 @@ function register_activation_hook($file, $callback)
     $GLOBALS['perfbase_fixture_activation_hook'] = $callback;
 }
 
+function register_deactivation_hook($file, $callback)
+{
+}
+
 function esc_html__($text, $domain = 'default')
 {
     return $text;

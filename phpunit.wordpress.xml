@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tests against a real WordPress and a real MySQL: see tests/Buffer/bootstrap.php. -->
+<phpunit bootstrap="tests/Buffer/bootstrap.php"
+         colors="true"
+         failOnRisky="true"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="WordPress">
+            <directory>tests/Buffer</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
