@@ -139,7 +139,7 @@ php -r '
     $expect(strpos($readme, "sha256sum -c") !== false, "Readme is missing manual checksum verification");
     $expect(strpos($readme, "/extension/v123/") !== false, "Readme is missing pinned version path example");
     $expect(strpos($readme, "cdn.perfbase.com") !== false, "Readme is missing CDN installer disclosure");
-    $expect(strpos($readme, "bash -c \"\$(curl") !== false, "Readme is missing automated installer command");
+    $expect(strpos($readme, "curl -fsSL https://cdn.perfbase.com/install.sh | bash") !== false, "Readme is missing automated installer command");
     $expect(strpos($readme, "Automated installer") < strpos($readme, "Manual extension installation"), "Readme should show automated installer before manual instructions");
     $expect(strpos($admin, "normalized SQL query text") !== false, "Admin privacy text is missing SQL metadata disclosure");
     $expect(strpos($admin, "HTTP URL or URI metadata that may include query strings") !== false, "Admin privacy text is missing native HTTP URL query disclosure");
