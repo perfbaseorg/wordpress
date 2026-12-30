@@ -65,7 +65,7 @@ The plugin depends on the native Perfbase PHP extension. Installing that extensi
 Automated installer for supported server environments:
 
 ```bash
-bash -c "$(curl -fsSL https://cdn.perfbase.com/install.sh)"
+curl -fsSL https://cdn.perfbase.com/install.sh | bash
 ```
 
 The installer performs the same download, checksum, copy, ini-file, and verification steps automatically.
@@ -458,7 +458,7 @@ php --ini
 If the extension is missing, repeat the manual extension installation steps above or run the automated installer on a supported server:
 
 ```bash
-bash -c "$(curl -fsSL https://cdn.perfbase.com/install.sh)"
+curl -fsSL https://cdn.perfbase.com/install.sh | bash
 ```
 
 ### No traces are appearing
